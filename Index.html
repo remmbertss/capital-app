@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Capital Inteligente</title>
+
+<style>
+body{font-family:Arial;background:#0f172a;color:#fff;margin:0}
+.app{max-width:420px;margin:auto;padding:15px}
+
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px}
+
+.card{background:#1e293b;padding:12px;border-radius:12px}
+.card.yellow{background:#facc15;color:#000}
+
+.title{font-size:12px;opacity:.7}
+.desc{font-size:10px;opacity:.6;margin-top:3px}
+.value{font-size:18px;font-weight:bold;margin-top:5px}
+
+.tabs{display:flex;margin-bottom:10px}
+.tab{flex:1;text-align:center;padding:10px;cursor:pointer;opacity:.6}
+.tab.active{opacity:1;border-bottom:2px solid #3b82f6}
+
+.item{
+background:#1e293b;
+padding:10px;
+border-radius:10px;
+margin-bottom:6px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.item-left{
+display:flex;
+flex-direction:column;
+font-size:13px;
+}
+
+.date{
+font-size:11px;
+opacity:.6;
+}
+
+.item-right{
+display:flex;
+align-items:center;
+gap:8px;
+}
+
+.amount{
+font-size:15px;
+font-weight:500;
+white-space:nowrap;
+}
+
+button{background:#3b82f6;border:none;color:white;padding:10px;border-radius:10px;width:100%;margin-top:10px}
+
+.del{
+background:transparent;
+color:#aaa;
+border:none;
+font-size:15px;
+cursor:pointer;
+}
+.del:hover{color:#ef4444}
+
+input,select{width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:none}
+
+.modal{position:fixed;bottom:0;background:#1e293b;width:100%;padding:15px;border-radius:15px 15px 0 0}
+
+.green{color:#22c55e}
+.red{color:#ef4444}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="cards">
+<div class="card">
+<div class="title">Capital General</div>
+<div class="desc">Suma de todos los capitales</div>
+<div id="gen" class="value"></div>
+</div>
+
+<div class="card">
+<div class="title">Capital Disponible</div>
+<div class="desc">Fiducuenta + inversiones + banco + cartera</div>
+<div id="disp" class="value"></div>
+</div>
+
+<div class="card yellow">
+<div class="title">Capital Físico ⭐</div>
+<div class="desc">Banco y cartera</div>
+<div id="fis" class="value"></div>
+</div>
+
+<div class="card">
+<div class="title">Capital Físico Plus</div>
+<div class="desc">Banco + cartera + prestado</div>
+<div id="plus" class="value"></div>
+</div>
+
+<div class="card">
+<div class="title">Total Gastado</div>
+<div class="desc">Suma de egresos</div>
+<div id="gasto" class="value red"></div>
+</div>
+</div>
+
+<div class="tabs">
+<div class="tab active" onclick="tab('ing')">Ingresos</div>
+<div class="tab" onclick="tab('eg')">Egresos</div>
+</div>
+
+<div id="ing"></div>
+<div id="eg" style="display:none"></div>
+
+<button onclick="openModal()">+ Agregar Movimiento</button>
+
+</div>
+
+<div id="modal" style="display:none">
+<div class="modal">
+
+<select id="type" onchange="toggleForm()">
+<option value="ing">Ingreso</option>
+<option value="eg">Egreso</option>
+</select>
+
+<input id="name" placeholder="Concepto (solo egreso)" class="hidden">
+
+<input id="amount" type="number" placeholder="Monto">
+
+<select id="cat">
+<option>Fiducuenta</option>
+<option>Inversion</option>
+<option>Banco</option>
+<option>Cartera</option>
+<option>Prestado</option>
+</select>
+
+<input id="date" type="date">
+
+<button onclick="save()">Guardar</button>
+
+</div>
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("data")) || [];
+
+function money(n){
+return "$"+Math.round(n).toLocaleString("es-CO");
+}
+
+function formatDate(d){
+if(!d) return "";
+let [y,m,day] = d.split("-");
+return `${day}/${m}/${y}`;
+}
+
+function render(){
+
+let total=0, disp=0, fis=0, plus=0, gasto=0;
+let ingHTML="", egHTML="";
+
+data.forEach((d,i)=>{
+
+let val = d.type==="eg" ? -Math.abs(d.amount) : d.amount;
+
+total += val;
+
+if(d.type==="eg"){
+disp += val;
+fis += val;
+plus += val;
+gasto += Math.abs(d.amount);
+}else{
+if(["Fiducuenta","Inversion","Banco","Cartera"].includes(d.cat)) disp+=val;
+if(["Banco","Cartera"].includes(d.cat)) fis+=val;
+if(["Prestado","Banco","Cartera"].includes(d.cat)) plus+=val;
+}
+
+let html = `
+<div class="item">
+  <div class="item-left">
+    <div>${d.name || d.cat}</div>
+    <div class="date">${formatDate(d.date)}</div>
+  </div>
+  <div class="item-right">
+    <span class="amount ${d.type==="ing"?"green":"red"}">${money(val)}</span>
+    <button class="del" onclick="del(${i})">×</button>
+  </div>
+</div>
+`;
+
+if(d.type==="ing") ingHTML+=html;
+else egHTML+=html;
+
+});
+
+document.getElementById("gen").innerText=money(total);
+document.getElementById("disp").innerText=money(disp);
+document.getElementById("fis").innerText=money(fis);
+document.getElementById("plus").innerText=money(plus);
+document.getElementById("gasto").innerText=money(gasto);
+
+document.getElementById("ing").innerHTML=ingHTML;
+document.getElementById("eg").innerHTML=egHTML;
+
+localStorage.setItem("data", JSON.stringify(data));
+}
+
+function toggleForm(){
+let t=document.getElementById("type").value;
+document.getElementById("name").classList.toggle("hidden", t==="ing");
+document.getElementById("cat").classList.toggle("hidden", t==="eg");
+}
+
+function openModal(){
+document.getElementById("modal").style.display="block";
+toggleForm();
+}
+
+function save(){
+
+let type=document.getElementById("type").value;
+let amount=parseFloat(document.getElementById("amount").value);
+let date=document.getElementById("date").value;
+
+if(!amount || !date){
+alert("Completa monto y fecha");
+return;
+}
+
+let obj={type, amount, date};
+
+if(type==="ing"){
+obj.cat=document.getElementById("cat").value;
+obj.name=obj.cat;
+}else{
+obj.name=document.getElementById("name").value;
+obj.cat="Egreso";
+}
+
+data.push(obj);
+
+closeModal();
+render();
+}
+
+function del(i){
+data.splice(i,1);
+render();
+}
+
+function closeModal(){
+document.getElementById("modal").style.display="none";
+document.querySelectorAll("input").forEach(i=>i.value="");
+}
+
+function tab(t){
+document.getElementById("ing").style.display="none";
+document.getElementById("eg").style.display="none";
+document.getElementById(t).style.display="block";
+}
+
+render();
+
+</script>
+
+</body>
+</html>
